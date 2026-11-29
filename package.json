@@ -29,5 +29,8 @@
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "^13.1.0"
+  },
+  "allowScripts": {
+    "bcrypt@6.0.0": true
   }
 }
