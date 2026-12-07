@@ -154,6 +154,53 @@ test("password reset mail points to frontend and unknown accounts share success 
   assert.equal(saved[1].length, 64);
 });
 
+test("password reset email failure returns a safe delivery error", async (t) => {
+  let saved;
+
+  const AppError = require("../utils/AppError");
+
+  const request = await fixture(t, {
+    userModel: {
+      getUserForPasswordReset: async () => ({
+        user_id: 1,
+        email: "a@example.com",
+      }),
+      saveResetToken: async (...args) => {
+        saved = args;
+      },
+    },
+    emailService: {
+      sendEmail: async () => {
+        throw new AppError(
+          503,
+          "Email delivery is temporarily unavailable. Please try again later.",
+          "EMAIL_DELIVERY_FAILED",
+          { cause: new Error("private Resend API detail") }
+        );
+      },
+    },
+  });
+
+  const response = await request(
+    "/api/auth/forgot-password",
+    post({ email: "a@example.com" })
+  );
+
+  assert.equal(response.status, 503);
+  assert.equal(response.body.code, "EMAIL_DELIVERY_FAILED");
+  assert.equal(
+    response.body.message,
+    "Email delivery is temporarily unavailable. Please try again later."
+  );
+
+  assert.ok(saved);
+  assert.equal(saved[1].length, 64);
+
+  assert.ok(
+    !JSON.stringify(response.body).includes("private Resend API detail")
+  );
+});
+
 test("profile and password errors handle deleted users, empty updates and stale credentials", async (t) => {
   let stored;
   const request = await fixture(t, { userModel: {

@@ -72,6 +72,51 @@ function createReportModel(database) {
 
       return reports.map(serialize);
     },
+
+    async getPendingReports() {
+      const collection = await getCollection();
+
+      const reports = await collection
+        .find({ status: "pending" })
+        .sort({ created_at: 1 })
+        .toArray();
+
+      return reports.map(serialize);
+    },
+
+    async reviewReport(reportId, adminId, status, session) {
+      if (
+        !ObjectId.isValid(reportId) ||
+        !ObjectId.isValid(adminId) ||
+        !["approved", "rejected"].includes(status)
+      ) {
+        return undefined;
+      }
+
+      const collection = await getCollection();
+
+      const result = await collection.findOneAndUpdate(
+        {
+          _id: new ObjectId(reportId),
+          status: "pending",
+        },
+        {
+          $set: {
+            status,
+            reviewed_by: new ObjectId(adminId),
+            updated_at: new Date(),
+          },
+        },
+        {
+          returnDocument: "after",
+          ...(session ? { session } : {}),
+        }
+      );
+
+      const updatedReport = result?.value ?? result;
+
+      return serialize(updatedReport);
+    },
   };
 }
 
